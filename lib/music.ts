@@ -9,6 +9,13 @@
  *      bằng code, không cần file âm thanh.
  */
 
+/**
+ * Giây bắt đầu phát trong file `public/music.mp3` — đặt bằng thời điểm của đoạn bạn muốn nghe
+ * (ví dụ đoạn "the lights on the strings go blink"). Hết bài sẽ quay lại đúng đoạn này.
+ * Thử nhanh không cần sửa code: thêm `?from=45` vào URL (45 = số giây).
+ */
+export const MUSIC_FROM_SECONDS = 0;
+
 type Note = [midi: number, beats: number];
 
 // Điệp khúc "Jingle Bells" (Đô trưởng). Mỗi dòng 16 phách.
@@ -64,6 +71,8 @@ export class BackgroundMusic {
   constructor(
     private readonly url = '/music.mp3',
     private readonly volume = 0.5,
+    /** giây bắt đầu phát (và quay lại khi hết bài) */
+    private readonly from = MUSIC_FROM_SECONDS,
   ) {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
@@ -79,9 +88,16 @@ export class BackgroundMusic {
       void this.ctx.resume();
     }
     const a = new Audio();
-    a.src = this.url;
-    a.loop = true;
+    const from = Math.max(0, this.from);
+    // "#t=giây" (media fragment): trình duyệt bắt đầu phát ngay tại giây đó, không bị nghe đoạn đầu
+    a.src = from > 0 ? `${this.url}#t=${from}` : this.url;
+    a.preload = 'auto';
     a.volume = 0;
+    // hết bài → quay lại đúng đoạn đã chọn (không quay về 0:00)
+    a.addEventListener('ended', () => {
+      a.currentTime = from;
+      void a.play().catch(() => undefined);
+    });
     a.play().then(
       () => {
         if (this.disposed) return a.pause();

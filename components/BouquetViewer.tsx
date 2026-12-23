@@ -89,7 +89,8 @@ export default function BouquetViewer() {
 
   // nhạc nền: bắt đầu ở lần chạm / nhấn đầu tiên (kể cả khi bấm "Ú òa")
   useEffect(() => {
-    const music = new BackgroundMusic();
+    const from = Number(new URLSearchParams(window.location.search).get('from'));
+    const music = new BackgroundMusic('/music.mp3', 0.5, Number.isFinite(from) && from > 0 ? from : undefined);
     const start = () => music.start();
     for (const g of GESTURES) window.addEventListener(g, start, { capture: true, passive: true });
     return () => {

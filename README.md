@@ -155,8 +155,12 @@ Vị trí và kích thước que chỉnh ở `PICK_CENTER`, `PICK_HEIGHT` trong 
 
 - Trình duyệt chặn tự phát âm thanh, nên nhạc bắt đầu ở **lần chạm / nhấn đầu tiên** (kể cả khi bấm "Ú òa").
   Nhạc tăng âm dần và tự tạm dừng khi người xem chuyển sang tab khác.
-- **Dùng bài của bạn** (ví dụ "Jingle and Giggle"): chép file vào **`public/music.mp3`**, trang tự phát và lặp lại.
+- **Dùng bài của bạn** (ví dụ "Bling Bling Christmas"): chép file vào **`public/music.mp3`**, trang tự phát.
   Bạn cần có quyền dùng bài đó công khai (bài tự mua bản quyền, hoặc nhạc miễn phí bản quyền).
+  Repo GitHub đang để công khai, nên đẩy file nhạc lên đó cũng là chia sẻ công khai.
+- **Phát từ một đoạn** (ví dụ đoạn "the lights on the strings go blink"): đặt số giây vào `MUSIC_FROM_SECONDS`
+  trong `lib/music.ts`. Trang bắt đầu phát tại giây đó, hết bài thì quay lại đúng đoạn đó.
+  Muốn dò thời điểm mà chưa sửa code thì thêm `?from=45` vào URL (45 = số giây).
 - Chưa có file thì trang tự chơi **"Jingle Bells"** dạng hộp nhạc, có chuông xe trượt tuyết và bass "bùm-chát".
   Âm thanh tổng hợp hoàn toàn bằng Web Audio (`lib/music.ts`), không cần file. Giai điệu (1857) đã thuộc phạm vi công cộng.
 
