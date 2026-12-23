@@ -14,6 +14,23 @@ import { FLIGHT_GLSL, FLIGHT_MIN, FLIGHT_VAR } from './timeline';
 
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
 
+/**
+ * Hình TRÁI TIM cho mỗi hạt: hàm khoảng cách có dấu (SDF, công thức của Inigo Quilez).
+ * Âm = bên trong trái tim. Sprite của điểm luôn quay về camera nên trái tim luôn đứng thẳng.
+ */
+const HEART_GLSL = /* glsl */ `
+float dot2(vec2 v) { return dot(v, v); }
+float sdHeart(vec2 p) {
+  p.x = abs(p.x);
+  if (p.y + p.x > 1.0) return sqrt(dot2(p - vec2(0.25, 0.75))) - 0.35355339;
+  return sqrt(min(dot2(p - vec2(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
+}
+// gl_PointCoord (0..1, trục y hướng xuống) → toạ độ trái tim (đỉnh nhọn ở dưới, cao ~1.1)
+vec2 heartCoord(vec2 pc) {
+  return vec2((pc.x - 0.5) * 1.25, (0.5 - pc.y) * 1.25 + 0.552);
+}
+`;
+
 export const bouquetVertex = /* glsl */ `
 uniform float uTime;
 uniform float uSizeScale;
@@ -109,18 +126,29 @@ void main() {
 }
 `;
 
-/** Hạt tròn phát sáng: đốm tròn, lõi sáng hơn viền (dùng cho bó hoa và chân dung). */
+/**
+ * Hạt của bó hoa và tấm ảnh: mỗi hạt là một TRÁI TIM rất nhỏ.
+ * Hạt chỉ còn 1–2 px thì vẽ chấm tròn (tim vài pixel không ra hình, lại làm mặt hoa bị thưa).
+ */
 export const bouquetFragment = /* glsl */ `
 varying vec3 vColor;
 varying float vPx;
-
+${HEART_GLSL}
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0;
-  float edge = clamp(1.4 / max(vPx, 1.0), 0.06, 0.35);
-  float a = 1.0 - smoothstep(1.0 - edge, 1.0, d);
+  vec2 pc = gl_PointCoord;
+  float disc = 1.0 - smoothstep(0.65, 1.0, length(pc - 0.5) * 2.0);
+  vec2 hp = heartCoord(pc);
+  float d = sdHeart(hp);
+  float heart = clamp(0.5 - d * max(vPx, 1.0) / 1.3, 0.0, 1.0);
+  float k = smoothstep(1.8, 3.6, vPx); // 0 = hạt tí hon (chấm tròn), 1 = đủ lớn để ra hình trái tim
+  float a = mix(disc, heart, k);
   if (a < 0.03) discard;
-  float core = 1.0 - d * d;
-  gl_FragColor = vec4(vColor * (0.9 + 0.16 * core), a);
+  // tô khối như icon: lõi sáng hơn mép, chấm bóng nhỏ ở thuỳ trái khi hạt đủ lớn
+  float inner = smoothstep(0.0, 0.2, -d);
+  vec3 col = vColor * mix(1.0, 0.84 + 0.26 * inner, k);
+  float hl = (1.0 - smoothstep(0.0, 0.13, length(hp - vec2(-0.22, 0.84)))) * smoothstep(7.0, 14.0, vPx);
+  col += (vColor * 0.45 + 0.1) * hl;
+  gl_FragColor = vec4(col, a);
 }
 `;
 

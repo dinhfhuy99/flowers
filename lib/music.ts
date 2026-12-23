@@ -10,11 +10,14 @@
  */
 
 /**
- * Giây bắt đầu phát trong file `public/music.mp3` — đặt bằng thời điểm của đoạn bạn muốn nghe
- * (ví dụ đoạn "the lights on the strings go blink"). Hết bài sẽ quay lại đúng đoạn này.
+ * Giây bắt đầu phát trong file `public/music.mp3` — đoạn "the lights on the strings go blink".
+ * Đo bằng nhận dạng giọng hát + năng lượng dải giọng: giọng vào câu này ở ~2,2 s (chữ "on" ở 2,88 s,
+ * ba chữ "blink" ở 3,7–4,7 s) → bắt đầu sớm 0,1 s cho khỏi mất âm đầu. Hết bài sẽ quay lại đúng đoạn này.
  * Thử nhanh không cần sửa code: thêm `?from=45` vào URL (45 = số giây).
  */
-export const MUSIC_FROM_SECONDS = 0;
+export const MUSIC_FROM_SECONDS = 2.1;
+/** Thời gian tăng âm lúc bắt đầu (ngắn để câu hát đầu tiên nghe rõ ngay). */
+const FADE_IN_SECONDS = 0.4;
 
 type Note = [midi: number, beats: number];
 
@@ -133,7 +136,7 @@ export class BackgroundMusic {
         this.playing = true;
         const t0 = performance.now();
         const fade = () => {
-          const k = Math.min(1, (performance.now() - t0) / 2500);
+          const k = Math.min(1, (performance.now() - t0) / (FADE_IN_SECONDS * 1000));
           a.volume = this.volume * k;
           if (k < 1 && !this.disposed) requestAnimationFrame(fade);
         };

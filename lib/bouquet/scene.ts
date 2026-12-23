@@ -253,7 +253,8 @@ export class BouquetScene {
     this.bouquetMat = new THREE.ShaderMaterial({
       uniforms: {
         ...this.shared,
-        uPointScale: { value: 1.15 },
+        // hạt trái tim phủ ít diện tích hơn hạt tròn → nhích kích thước lên một chút để mặt hoa vẫn kín
+        uPointScale: { value: 1.25 },
         uLightDir: { value: LIGHT_DIR },
         uExposure: { value: 1 },
         uSparkle: { value: 1 },
