@@ -13,9 +13,12 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // suppressHydrationWarning: một số tiện ích trình duyệt (vd. Bitdefender, Grammarly) tự chèn thuộc tính
+  // vào <html>/<body> trước khi React chạy → React báo "hydration mismatch" dù code không sai.
+  // Chỉ bỏ qua khác biệt thuộc tính của chính 2 thẻ này, không ảnh hưởng phần còn lại.
   return (
-    <html lang="vi">
-      <body>{children}</body>
+    <html lang="vi" suppressHydrationWarning>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }
