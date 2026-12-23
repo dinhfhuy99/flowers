@@ -301,6 +301,40 @@
   }
 }
 
+/* Điện thoại xoay ngang (màn thấp): nút nhỏ gọn hơn, sát mép dưới, ẩn dòng gợi ý cho đỡ chật */
+@media (max-height: 500px) {
+  .photoButton {
+    height: 40px;
+    padding: 0 20px;
+    border-width: 1.5px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .label {
+    font-size: 15px;
+  }
+
+  .photoButton .gift {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+  }
+
+  .hint {
+    display: none;
+  }
+
+  .gateText {
+    font-size: 18px;
+  }
+
+  .gate .gift {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 10px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hop,
   .gift,

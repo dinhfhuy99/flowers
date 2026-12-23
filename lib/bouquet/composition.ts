@@ -369,7 +369,9 @@ export interface BouquetResult {
 export function buildBouquet(spacing: number, seed = 27): BouquetResult {
   const t0 = performance.now();
   const rng = new Rng(seed);
-  const b = new CloudBuilder(rng, 1 << 19);
+  // ước lượng số hạt: đo được ~793 nghìn ở khoảng cách 0,0085; mật độ ∝ 1/khoảng cách²
+  const estimate = Math.ceil(793_000 * (0.0085 / spacing) ** 2 * 1.06);
+  const b = new CloudBuilder(rng, estimate);
   const parts: Record<string, number> = {};
   const section = (name: string, fn: () => void) => {
     const c0 = b.count;

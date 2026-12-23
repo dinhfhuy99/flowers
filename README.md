@@ -174,6 +174,21 @@ Vị trí và kích thước que chỉnh ở `PICK_CENTER`, `PICK_HEIGHT` trong 
 | Vừa (điện thoại tự chọn) | ~826 nghìn | ~0,7–0,9 s | 6,7 ms | ~149 |
 | Cao (máy tính tự chọn) | ~1,4 triệu | ~1,2–1,5 s | 7,0 ms | ~144 |
 
+**Bộ nhớ (đã tối ưu, đo thật)**:
+
+| Màn hình | RAM JavaScript | Bộ đệm render GPU | Dữ liệu hạt GPU |
+|---|---|---|---|
+| Máy tính Full HD | ~20 MB | ~47 MB | ~27 MB |
+| Màn 4K | ~20 MB | ~60 MB | ~27 MB |
+| Điện thoại (×3) | ~19 MB | ~34 MB | ~16 MB |
+
+Cách tối ưu:
+- Mỗi hạt nén còn **20 byte** (tọa độ Int16, các thuộc tính khác 8/16 bit).
+- **Xóa bản sao trong RAM** ngay khi dữ liệu đã lên GPU.
+- Bộ đệm render có **trần ~5 megapixel**; MSAA ×2 chỉ bật ở màn mật độ điểm ảnh thấp.
+- Lúc dựng bó hoa, cấp phát đúng cỡ ngay từ đầu, không nhân đôi rồi sao chép.
+- Nếu trình duyệt làm mất ngữ cảnh WebGL, trang tự dựng lại bó hoa.
+
 **Ưu tiên độ nét**: luôn render đúng độ phân giải gốc của màn hình (devicePixelRatio, tối đa ×3).
 Điện thoại dùng mức Vừa vì màn nhỏ đã đủ dày hạt, và mức Cao tốn khoảng 120 MB bộ nhớ, dễ khiến
 trình duyệt điện thoại đóng tab. **Lưới an toàn**: chỉ khi máy quá yếu (dưới 20 FPS kéo dài ~3 giây sau

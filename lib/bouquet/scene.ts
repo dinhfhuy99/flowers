@@ -12,7 +12,7 @@ import { buildBouquet, CAMERA_HOME, PHOTO } from './composition';
 import { buildButterfly, BUTTERFLY_SCALE } from './shapes/butterfly';
 import { flightPath, BUILD_END } from './timeline';
 import { buildPortrait, loadImageData } from './portrait';
-import type { CloudData } from './cloud';
+import { POS_SCALE, SIZE_SCALE, DELAY_SCALE, type CloudData } from './cloud';
 import * as S from './shaders';
 import { vec, TAU } from './math';
 import { Rng } from './random';
@@ -66,6 +66,18 @@ export interface SceneOptions {
 const PHOTO_ASPECT = PHOTO.width / PHOTO.height;
 /** độ phân giải render tối đa (×devicePixelRatio) — ưu tiên nét */
 const MAX_PIXEL_RATIO = 3;
+/**
+ * Trần tổng số điểm ảnh của bộ đệm render (~5 megapixel): điện thoại ×3 (~3 MP) vẫn nét tối đa,
+ * màn 4K được giới hạn nhẹ để bộ đệm HDR không ngốn hàng trăm MB bộ nhớ.
+ */
+const MAX_RENDER_PIXELS = 5.2e6;
+
+/** Sau khi dữ liệu đã lên GPU thì bỏ bản sao trong RAM của JavaScript (không cần dùng lại). */
+function freeAfterUpload(attr: THREE.BufferAttribute): THREE.BufferAttribute {
+  return attr.onUpload(function (this: THREE.BufferAttribute) {
+    (this as unknown as { array: ArrayLike<number> | null }).array = null;
+  });
+}
 /** lưới an toàn: chỉ khi FPS thấp hơn mức này kéo dài ~3 giây mới hạ độ phân giải, không thấp hơn MIN */
 const SAFETY_FPS = 20;
 const MIN_PIXEL_RATIO = 1.25;
@@ -200,6 +212,8 @@ export class BouquetScene {
   private disposed = false;
   private perfSince = 0;
   private perfFrames = 0;
+  /** giới hạn pixel ratio do lưới an toàn hiệu năng hạ xuống (mặc định không giới hạn thêm) */
+  private prLimit = MAX_PIXEL_RATIO;
   private readonly rng = new Rng(99);
 
   constructor(
@@ -207,8 +221,7 @@ export class BouquetScene {
     private readonly opts: SceneOptions = {},
   ) {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    // ưu tiên NÉT NHẤT: render đúng độ phân giải gốc của màn hình (tối đa ×3)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
+    // pixel ratio thật được tính trong resize(): ưu tiên nét, có trần tổng điểm ảnh (MAX_RENDER_PIXELS)
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Neutral giữ đúng sắc độ màu gốc (hồng không bị bệch trắng như ACES)
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -241,9 +254,12 @@ export class BouquetScene {
     this.controls.update();
     // nhấp đúp vào bó hoa → xem lại hiệu ứng lắp ráp
     renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
+    // dữ liệu hạt đã bỏ khỏi RAM sau khi lên GPU → nếu mất ngữ cảnh WebGL thì dựng lại
+    renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
 
-    // hậu kỳ: render vào buffer HDR có MSAA 4x (cần cho alphaToCoverage) → bloom → tone map
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    // hậu kỳ: render vào buffer HDR → bloom → tone map. Số mẫu MSAA chọn trong resize() theo mật độ điểm ảnh:
+    // màn thường dùng MSAA ×2 cho mép hạt mịn; màn mật độ cao (≥1.5) đã đủ mịn → tắt MSAA, tiết kiệm bộ nhớ.
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 0.78);
@@ -259,6 +275,9 @@ export class BouquetScene {
         uExposure: { value: 1 },
         uSparkle: { value: 1 },
         uDim: { value: 1 },
+        uPosScale: { value: POS_SCALE },
+        uSizeMax: { value: SIZE_SCALE },
+        uDelayScale: { value: DELAY_SCALE },
       },
       vertexShader: S.bouquetVertex,
       fragmentShader: S.bouquetFragment,
@@ -357,14 +376,20 @@ export class BouquetScene {
 
     const c = res.cloud;
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(c.position, 3));
-    geo.setAttribute('aNormal', new THREE.BufferAttribute(c.normal, 3, true));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(c.color, 3, true));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(c.size, 1));
-    geo.setAttribute('aDelay', new THREE.BufferAttribute(c.delay, 1));
-    geo.setAttribute('aScatter', new THREE.BufferAttribute(c.scatter, 3));
-    geo.setAttribute('aRand', new THREE.BufferAttribute(c.rand, 1));
-    geo.setAttribute('aMat', new THREE.BufferAttribute(c.mat, 1));
+    // dữ liệu đã nén (20 byte/hạt): normalized = true → GPU tự đổi số nguyên về [-1, 1] / [0, 1]
+    const attr = (name: string, a: ArrayLike<number> & { length: number }, size: number, normalized: boolean) =>
+      geo.setAttribute(name, freeAfterUpload(new THREE.BufferAttribute(a as unknown as Int16Array, size, normalized)));
+    attr('position', c.position, 3, true);
+    attr('aNormal', c.normal, 3, true);
+    attr('aColor', c.color, 3, true);
+    attr('aSize', c.size, 1, true);
+    attr('aDelay', c.delay, 1, true);
+    attr('aScatter', c.scatter, 3, true);
+    attr('aRand', c.rand, 1, true);
+    attr('aMat', c.mat, 1, false);
+    // three.js cần "khối cầu bao" để sắp thứ tự vẽ; đặt sẵn theo kích thước thật của bó hoa
+    // (dữ liệu toạ độ đã bị xoá khỏi RAM sau khi lên GPU nên không để three.js tự tính lại)
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 2.6);
     const pts = new THREE.Points(geo, this.bouquetMat);
     pts.frustumCulled = false;
     pts.renderOrder = 1;
@@ -406,12 +431,13 @@ export class BouquetScene {
       target[i * 3 + 2] = PICK_CENTER.z + PICK_RIGHT.z * ox + PICK_UP.z * oy;
     }
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(d.start, 3));
-    geo.setAttribute('aTarget', new THREE.BufferAttribute(target, 3));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(d.color, 3, true));
-    geo.setAttribute('aGlow', new THREE.BufferAttribute(d.glow, 1));
-    geo.setAttribute('aOrder', new THREE.BufferAttribute(d.order, 1));
-    geo.setAttribute('aRand', new THREE.BufferAttribute(d.rand, 1));
+    geo.setAttribute('position', freeAfterUpload(new THREE.BufferAttribute(d.start, 3)));
+    geo.setAttribute('aTarget', freeAfterUpload(new THREE.BufferAttribute(target, 3)));
+    geo.setAttribute('aColor', freeAfterUpload(new THREE.BufferAttribute(d.color, 3, true)));
+    geo.setAttribute('aGlow', freeAfterUpload(new THREE.BufferAttribute(d.glow, 1)));
+    geo.setAttribute('aOrder', freeAfterUpload(new THREE.BufferAttribute(d.order, 1)));
+    geo.setAttribute('aRand', freeAfterUpload(new THREE.BufferAttribute(d.rand, 1)));
+    geo.boundingSphere = new THREE.Sphere(PICK_CENTER.clone(), 1.6);
     const pts = new THREE.Points(geo, this.portraitMat);
     pts.frustumCulled = false;
     pts.renderOrder = 1;
@@ -471,6 +497,12 @@ export class BouquetScene {
 
   private onDoubleClick = () => this.replay();
 
+  private onContextRestored = () => {
+    const q = this.builtQuality;
+    this.builtQuality = null;
+    if (q) void this.build(q);
+  };
+
   /** Về góc nhìn trùng với ảnh mẫu. */
   resetView(): void {
     this.userMoved = false;
@@ -507,8 +539,20 @@ export class BouquetScene {
     if (this.disposed) return;
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
-    const pr = this.renderer.getPixelRatio();
+    // độ phân giải render: ưu tiên nét (đúng mật độ điểm ảnh của màn hình, tối đa ×3)
+    // nhưng tổng điểm ảnh ≤ MAX_RENDER_PIXELS để bộ đệm HDR không ngốn bộ nhớ trên màn rất lớn
+    const cap = Math.sqrt(MAX_RENDER_PIXELS / (w * h));
+    const pr = Math.max(0.75, Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO, this.prLimit, cap));
+    this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
+    // MSAA: màn thường ×2 cho mép hạt mịn; màn mật độ cao (≥1.5) điểm ảnh đã đủ nhỏ → tắt, đỡ ×2 bộ nhớ
+    const samples = pr < 1.5 ? 2 : 0;
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples !== samples) {
+        rt.samples = samples;
+        rt.dispose();
+      }
+    }
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
@@ -528,6 +572,10 @@ export class BouquetScene {
   private readonly tmpQ = vec();
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
+  private readonly v3 = new THREE.Vector3();
+  private readonly vp = new THREE.Vector3();
+  private readonly vv = new THREE.Vector3();
+  private readonly vr = new THREE.Vector3();
   private readonly basis = new THREE.Matrix4();
 
   private updateButterfly(t: number, dt: number) {
@@ -536,21 +584,23 @@ export class BouquetScene {
     const Q = flightPath(t + 0.04, this.tmpQ, o.x, o.y, o.z);
     const fwd = this.v1.set(Q.x - P.x, Q.y - P.y, Q.z - P.z).normalize();
     const x = this.v2.set(0, 1, 0).cross(fwd).normalize();
-    const y = new THREE.Vector3().crossVectors(fwd, x);
+    const y = this.v3.crossVectors(fwd, x);
     this.basis.makeBasis(x, y, fwd);
     this.butterfly.quaternion.setFromRotationMatrix(this.basis);
     this.butterfly.rotateX(-0.45); // thân chúc đầu lên khi bay
     this.butterfly.position.set(P.x, P.y, P.z);
     this.butterflyMat.uniforms.uFlap.value = 0.35 + 0.85 * Math.sin(t * TAU * 4.3);
 
-    // rắc bụi lấp lánh
+    // rắc bụi lấp lánh (dùng lại các vector có sẵn — không tạo object mới mỗi khung hình)
     const rate = 150;
     const n = Math.floor(rate * dt + this.rng.next());
-    const p = new THREE.Vector3();
-    const v = new THREE.Vector3();
+    const p = this.vp;
+    const v = this.vv;
     for (let i = 0; i < n; i++) {
       p.set(P.x + this.rng.normal() * 0.03, P.y + this.rng.normal() * 0.03, P.z + this.rng.normal() * 0.03);
-      v.copy(fwd).multiplyScalar(-0.12).add(new THREE.Vector3(this.rng.normal() * 0.04, -0.03 + this.rng.normal() * 0.03, this.rng.normal() * 0.04));
+      v.copy(fwd)
+        .multiplyScalar(-0.12)
+        .add(this.vr.set(this.rng.normal() * 0.04, -0.03 + this.rng.normal() * 0.03, this.rng.normal() * 0.04));
       this.trail.spawn(p, v, t, this.rng.range(1.1, 2.1), this.rng.next());
     }
     if (n > 0) this.trail.commit();
@@ -610,7 +660,7 @@ export class BouquetScene {
     const fps = (this.perfFrames * 1000) / span;
     const pr = this.renderer.getPixelRatio();
     if (fps < SAFETY_FPS && pr > MIN_PIXEL_RATIO) {
-      this.renderer.setPixelRatio(Math.max(MIN_PIXEL_RATIO, pr * 0.8));
+      this.prLimit = Math.max(MIN_PIXEL_RATIO, pr * 0.8);
       this.resize();
     }
     this.perfSince = now;
@@ -622,6 +672,7 @@ export class BouquetScene {
     this.renderer.setAnimationLoop(null);
     this.ro.disconnect();
     this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.controls.dispose();
     this.bouquet?.geometry.dispose();
     this.bouquetMat.dispose();

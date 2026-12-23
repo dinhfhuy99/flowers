@@ -14,7 +14,7 @@
  * Ảnh không có nền trong suốt → tự cắt khung oval rồi vẫn thêm viền sáng.
  */
 import { Rng } from './random';
-import { MAT, type CloudData } from './cloud';
+import { MAT, POS_SCALE, type CloudData } from './cloud';
 
 export interface PortraitData {
   count: number;
@@ -167,15 +167,16 @@ export function buildPortrait(img: ImageData, step: number, cloud: CloudData, o:
 
   const n = rands.length;
   const start = new Float32Array(n * 3);
+  const k = POS_SCALE / 32767; // giải nén toạ độ Int16 của bó hoa
   for (let i = 0; i < n; i++) {
     let j = 0;
     for (let tries = 0; tries < 16; tries++) {
       j = rng.int(cloud.count);
       if (cloud.mat[j] === MAT.petal) break;
     }
-    start[i * 3] = cloud.position[j * 3];
-    start[i * 3 + 1] = cloud.position[j * 3 + 1];
-    start[i * 3 + 2] = cloud.position[j * 3 + 2];
+    start[i * 3] = cloud.position[j * 3] * k;
+    start[i * 3 + 1] = cloud.position[j * 3 + 1] * k;
+    start[i * 3 + 2] = cloud.position[j * 3 + 2] * k;
   }
 
   return {

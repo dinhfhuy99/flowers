@@ -40,6 +40,10 @@ uniform vec3 uLightDir;
 uniform float uExposure;
 uniform float uSparkle;
 uniform float uDim;
+// thang đo để giải nén dữ liệu hạt (xem cloud.ts — mỗi hạt chỉ 20 byte)
+uniform float uPosScale;
+uniform float uSizeMax;
+uniform float uDelayScale;
 
 attribute vec3 aNormal;
 attribute vec3 aColor;
@@ -55,9 +59,10 @@ varying float vPx;
 ${FLIGHT_GLSL}
 
 void main() {
+  float delay = aDelay * uDelayScale;
   // Hạt chưa tới lượt bay: đẩy ra ngoài vùng nhìn. (Không dùng gl_PointSize = 0 vì nhiều GPU
   // ép kích thước tối thiểu 1px → hàng trăm nghìn hạt "đang chờ" vẫn hiện thành chấm.)
-  if (uTime < aDelay) {
+  if (uTime < delay) {
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     gl_PointSize = 0.0;
     return;
@@ -65,17 +70,18 @@ void main() {
 
   // ---- 1. lắp ráp ----
   float flight = ${f(FLIGHT_MIN)} + ${f(FLIGHT_VAR)} * aRand;
-  float p = clamp((uTime - aDelay) / flight, 0.0, 1.0);
+  float p = clamp((uTime - delay) / flight, 0.0, 1.0);
   float e = 1.0 - pow(1.0 - p, 3.0);
 
-  vec3 target = position;
+  vec3 target = position * uPosScale;
   float sway = smoothstep(0.7, 2.0, target.y);
   target.x += sway * 0.005 * sin(uTime * 0.9 + target.y * 2.1 + target.z * 1.3);
   target.z += sway * 0.005 * cos(uTime * 0.75 + target.x * 1.7);
 
-  vec3 start = flightPath(aDelay) + aScatter * 0.07;
+  vec3 scatter = aScatter * 3.0;
+  vec3 start = flightPath(delay) + scatter * 0.07;
   vec3 outward = normalize(vec3(target.x, 0.0, target.z) + vec3(1e-4, 0.0, 0.0));
-  vec3 ctrl = mix(start, target, 0.5) + outward * 0.35 + vec3(0.0, 0.3, 0.0) + aScatter.zxy * 0.1;
+  vec3 ctrl = mix(start, target, 0.5) + outward * 0.35 + vec3(0.0, 0.3, 0.0) + scatter.zxy * 0.1;
   vec3 pos = mix(mix(start, ctrl, e), mix(ctrl, target, e), e);
   pos += (1.0 - e) * 0.04 * vec3(sin(uTime * 7.0 + aRand * 40.0), cos(uTime * 6.0 + aRand * 31.0), sin(uTime * 5.0 + aRand * 17.0));
 
@@ -84,7 +90,7 @@ void main() {
 
   // ---- 3. kích thước + lấp lánh ----
   float tw = uSparkle * step(0.965, aRand) * pow(max(sin(uTime * (0.6 + aRand * 1.7) + aRand * 91.0), 0.0), 18.0);
-  float px = aSize * uPointScale * uSizeScale / max(-mv.z, 0.05);
+  float px = aSize * uSizeMax * uPointScale * uSizeScale / max(-mv.z, 0.05);
   px *= mix(0.55, 1.0, e) * (1.0 + 0.3 * tw);
   vPx = px;
   gl_PointSize = min(px, uMaxPoint);
