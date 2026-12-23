@@ -2,7 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BouquetScene, type Quality, type SceneStats } from '@/lib/bouquet/scene';
+import { BackgroundMusic } from '@/lib/music';
 import styles from './BouquetViewer.module.css';
+
+/**
+ * Các sự kiện trình duyệt coi là "người dùng đã tương tác" (được phép phát âm thanh).
+ * Trên màn hình cảm ứng, lúc nhấn xuống chưa tính — phải là lúc nhấc tay (pointerup / touchend).
+ */
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
 
 /**
  * Chọn mật độ hạt theo thiết bị, ƯU TIÊN NÉT: máy tính dùng mức Cao (~1,4 triệu hạt);
@@ -80,6 +87,17 @@ export default function BouquetViewer() {
     };
   }, []);
 
+  // nhạc nền: bắt đầu ở lần chạm / nhấn đầu tiên (kể cả khi bấm "Ú òa")
+  useEffect(() => {
+    const music = new BackgroundMusic();
+    const start = () => music.start();
+    for (const g of GESTURES) window.addEventListener(g, start, { capture: true, passive: true });
+    return () => {
+      for (const g of GESTURES) window.removeEventListener(g, start, { capture: true });
+      music.dispose();
+    };
+  }, []);
+
   const canShowPhoto = assembled && !busy && !error;
 
   return (
@@ -103,7 +121,7 @@ export default function BouquetViewer() {
       )}
       {!busy && !error && (
         <div className={styles.hint} data-show={hint} aria-hidden>
-          Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
+          🎵 Chạm để nghe nhạc · Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
         </div>
       )}
 

@@ -151,6 +151,15 @@ Vị trí và kích thước que chỉnh ở `PICK_CENTER`, `PICK_HEIGHT` trong 
 
 > Lưu ý: khi deploy công khai, ai có link cũng xem (và tải) được ảnh này.
 
+## 7b. Nhạc nền
+
+- Trình duyệt chặn tự phát âm thanh, nên nhạc bắt đầu ở **lần chạm / nhấn đầu tiên** (kể cả khi bấm "Ú òa").
+  Nhạc tăng âm dần và tự tạm dừng khi người xem chuyển sang tab khác.
+- **Dùng bài của bạn** (ví dụ "Jingle and Giggle"): chép file vào **`public/music.mp3`**, trang tự phát và lặp lại.
+  Bạn cần có quyền dùng bài đó công khai (bài tự mua bản quyền, hoặc nhạc miễn phí bản quyền).
+- Chưa có file thì trang tự chơi **"Jingle Bells"** dạng hộp nhạc, có chuông xe trượt tuyết và bass "bùm-chát".
+  Âm thanh tổng hợp hoàn toàn bằng Web Audio (`lib/music.ts`), không cần file. Giai điệu (1857) đã thuộc phạm vi công cộng.
+
 ## 8. Hiệu năng (đo thật, Full HD 1920×1080, RTX 3050)
 
 | Mức | Số hạt (kể cả ảnh) | Thời gian dựng | GPU / khung | FPS tối đa |
