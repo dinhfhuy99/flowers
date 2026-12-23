@@ -59,6 +59,8 @@ export interface SceneOptions {
   onAssembled?: () => void;
   /** gọi khi chân dung được bật / tắt */
   onPortrait?: (visible: boolean) => void;
+  /** gọi khi hiệu ứng lắp ráp bắt đầu lại (nhấp đúp) — để giao diện ẩn nút "Ú òa" cho tới khi dựng xong */
+  onReplay?: () => void;
   /** chưa chạy hiệu ứng lắp ráp sau khi dựng xong — đợi gọi begin() (để khớp với lúc nhạc bắt đầu) */
   holdStart?: boolean;
 }
@@ -252,8 +254,10 @@ export class BouquetScene {
     this.controls.autoRotateSpeed = 1.0; // ~60 giây một vòng
     this.controls.addEventListener('start', () => (this.userMoved = true));
     this.controls.update();
-    // nhấp đúp vào bó hoa → xem lại hiệu ứng lắp ráp
-    renderer.domElement.addEventListener('dblclick', this.onDoubleClick);
+    // nhấp / chạm đúp vào bó hoa → xem lại hiệu ứng lắp ráp. Tự nhận diện thay vì dùng 'dblclick' vì
+    // canvas đặt touch-action: none (để kéo xoay mượt) nên nhiều trình duyệt di động không phát 'dblclick'.
+    renderer.domElement.addEventListener('pointerdown', this.onTapDown);
+    renderer.domElement.addEventListener('pointerup', this.onTapUp);
     // dữ liệu hạt đã bỏ khỏi RAM sau khi lên GPU → nếu mất ngữ cảnh WebGL thì dựng lại
     renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
 
@@ -476,6 +480,7 @@ export class BouquetScene {
     this.portraitProgress = 0;
     this.assembledFired = false;
     if (this.portraitTarget !== 0) this.setPortraitVisible(false);
+    this.opts.onReplay?.();
   }
 
   setAutoRotate(on: boolean): void {
@@ -495,7 +500,27 @@ export class BouquetScene {
     this.renderer.toneMappingExposure = night ? 0.86 : 1.1;
   }
 
-  private onDoubleClick = () => this.replay();
+  private tapDown = { x: 0, y: 0, t: 0 };
+  private lastTap = { x: -1e9, y: -1e9, t: -1e9 };
+
+  private onTapDown = (e: PointerEvent) => {
+    this.tapDown = { x: e.clientX, y: e.clientY, t: performance.now() };
+  };
+
+  /** Một "chạm" = nhấn-nhả nhanh (< 300 ms), gần như không dịch chuyển (không phải kéo xoay). */
+  private onTapUp = (e: PointerEvent) => {
+    const now = performance.now();
+    const moved = Math.hypot(e.clientX - this.tapDown.x, e.clientY - this.tapDown.y);
+    if (now - this.tapDown.t > 300 || moved > 12) return;
+    const gap = now - this.lastTap.t;
+    const near = Math.hypot(e.clientX - this.lastTap.x, e.clientY - this.lastTap.y) < 40;
+    if (gap < 350 && near) {
+      this.lastTap = { x: -1e9, y: -1e9, t: -1e9 };
+      this.replay();
+    } else {
+      this.lastTap = { x: e.clientX, y: e.clientY, t: now };
+    }
+  };
 
   private onContextRestored = () => {
     const q = this.builtQuality;
@@ -671,7 +696,8 @@ export class BouquetScene {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.ro.disconnect();
-    this.renderer.domElement.removeEventListener('dblclick', this.onDoubleClick);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onTapDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onTapUp);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.controls.dispose();
     this.bouquet?.geometry.dispose();

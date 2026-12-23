@@ -92,6 +92,8 @@ export default function BouquetViewer() {
           if (scene.hasPortrait && params.get('photo') === '1') scene.setPortraitVisible(true);
         },
         onPortrait: setPhotoOn,
+        // xem lại từ đầu → ẩn nút "Ú òa", nút sẽ hiện lại khi bó hoa dựng xong (onAssembled)
+        onReplay: () => setAssembled(false),
       });
     } catch (e) {
       console.error(e);
