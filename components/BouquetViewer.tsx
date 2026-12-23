@@ -53,18 +53,20 @@ function HopText({ text }: { text: string }) {
  * Giao diện: bó hoa + nhạc nền + MỘT nút "Ú òa" (hiện khi bó hoa lắp ráp xong).
  *
  * Nhạc: vừa mở trang là thử phát ngay. Nếu trình duyệt chặn tự phát tiếng (thường gặp trên điện thoại khi
- * người xem chưa chạm vào trang lần nào), nhạc tự bật ở lần chạm / nhấn đầu tiên — không cần màn hay nút nào.
+ * người xem chưa chạm vào trang lần nào) thì hiện màn "Chạm để mở quà": chạm một cái là nhạc và hiệu ứng
+ * bó hoa bắt đầu CÙNG LÚC, nên người xem nghe nhạc ngay từ giây đầu tiên.
  *
  * Tham số URL (chỉ dùng khi kiểm thử):
- *   ?q=low|medium|high  ?bg=studio  ?t=8  ?freeze  ?rotate=1  ?photo=1  ?hud=1  ?debug  ?from=45
+ *   ?q=low|medium|high  ?bg=studio  ?t=8  ?freeze  ?rotate=1  ?photo=1  ?hud=1  ?debug  ?from=45  ?gate=0
  */
 export default function BouquetViewer() {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BouquetScene | null>(null);
+  const musicRef = useRef<BackgroundMusic | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  /** nhạc đang bị trình duyệt chặn (chờ người xem chạm lần đầu) */
-  const [musicBlocked, setMusicBlocked] = useState(false);
+  /** wait = đang chuẩn bị, tap = cần chạm để mở quà (trình duyệt chặn tự phát tiếng), open = đang chạy */
+  const [gate, setGate] = useState<'wait' | 'tap' | 'open'>('wait');
   const [hint, setHint] = useState(() => !new URLSearchParams(window.location.search).has('freeze'));
   const [assembled, setAssembled] = useState(false);
   const [photoOn, setPhotoOn] = useState(false);
@@ -75,6 +77,7 @@ export default function BouquetViewer() {
     const host = hostRef.current;
     if (!host) return;
     const params = new URLSearchParams(window.location.search);
+    const testMode = params.has('freeze') || params.has('t') || params.get('gate') === '0';
     let scene: BouquetScene;
     try {
       scene = new BouquetScene(host, {
@@ -83,6 +86,7 @@ export default function BouquetViewer() {
         freeze: params.has('freeze'),
         backdrop: params.get('bg') === 'studio' ? 'studio' : 'night',
         autoRotate: params.get('rotate') === '1',
+        holdStart: !testMode,
         onAssembled: () => {
           setAssembled(scene.hasPortrait);
           if (scene.hasPortrait && params.get('photo') === '1') scene.setPortraitVisible(true);
@@ -97,39 +101,67 @@ export default function BouquetViewer() {
     sceneRef.current = scene;
     if (params.has('debug')) (window as unknown as { bouquet?: BouquetScene }).bouquet = scene;
 
-    let alive = true;
     const from = Number(params.get('from'));
     const music = new BackgroundMusic('/music.mp3', 0.5, Number.isFinite(from) && from > 0 ? from : undefined);
-    // bị chặn lúc mở trang → lần chạm / nhấn đầu tiên sẽ bật nhạc
-    const onGesture = () =>
-      void music.start().then((ok) => {
-        if (ok && alive) setMusicBlocked(false);
-      });
+    musicRef.current = music;
+    // mọi lần chạm / nhấn sau này cũng thử bật lại nhạc (nếu lúc đầu bị chặn)
+    const onGesture = () => void music.start();
     for (const g of GESTURES) window.addEventListener(g, onGesture, { capture: true, passive: true });
-    // thử phát nhạc NGAY khi mở trang
-    void music.start().then((ok) => {
-      if (alive && !ok && !music.isPlaying) setMusicBlocked(true);
-    });
 
+    let alive = true;
+    let built = false;
+    let musicOk: boolean | null = testMode ? false : null;
+    // bó hoa dựng xong + biết nhạc phát được hay không → chạy luôn, hoặc hiện màn "Chạm để mở quà"
+    const decide = () => {
+      if (!alive || !built || musicOk === null) return;
+      if (testMode || musicOk) {
+        scene.begin();
+        setGate('open');
+      } else {
+        setGate('tap');
+      }
+    };
     scene.build(pickQuality(params)).then(
       () => {
-        if (alive) setBusy(false);
+        if (!alive) return;
+        built = true;
+        setBusy(false);
+        decide();
       },
       (e: unknown) => {
         console.error(e);
         if (alive) setError('Không dựng được bó hoa.');
       },
     );
-    const hideHint = setTimeout(() => setHint(false), 7000);
+    if (!testMode) {
+      // thử phát nhạc NGAY khi mở trang
+      void music.start().then((ok) => {
+        musicOk = ok;
+        decide();
+      });
+    }
     return () => {
       alive = false;
-      clearTimeout(hideHint);
       for (const g of GESTURES) window.removeEventListener(g, onGesture, { capture: true });
       music.dispose();
+      musicRef.current = null;
       scene.dispose();
       sceneRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (gate !== 'open') return;
+    const id = setTimeout(() => setHint(false), 6000);
+    return () => clearTimeout(id);
+  }, [gate]);
+
+  /** Chạm để mở quà: nhạc (được phép vì đang trong cử chỉ người dùng) + hiệu ứng cùng bắt đầu. */
+  const openGift = () => {
+    void musicRef.current?.start();
+    sceneRef.current?.begin();
+    setGate('open');
+  };
 
   const canShowPhoto = assembled && !busy && !error;
 
@@ -152,10 +184,19 @@ export default function BouquetViewer() {
           {error}
         </div>
       )}
-      {!busy && !error && (
-        <div className={styles.hint} data-show={hint || musicBlocked} aria-hidden>
-          {musicBlocked && '🎵 Chạm để bật nhạc · '}Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
+      {gate === 'open' && !error && (
+        <div className={styles.hint} data-show={hint} aria-hidden>
+          Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
         </div>
+      )}
+
+      {gate === 'tap' && !error && (
+        <button type="button" className={styles.gate} onClick={openGift} aria-label="Chạm để mở quà">
+          <GiftIcon size={76} />
+          <span className={styles.gateText} aria-hidden>
+            <HopText text="Chạm để mở quà" />
+          </span>
+        </button>
       )}
 
       <button

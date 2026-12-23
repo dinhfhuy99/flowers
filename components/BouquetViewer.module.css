@@ -109,6 +109,51 @@
   letter-spacing: 0.04em;
 }
 
+/* Màn "Chạm để mở quà": chỉ hiện khi trình duyệt chặn tự phát nhạc — chạm là nhạc + bó hoa cùng bắt đầu */
+.gate {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  padding: 0;
+  background: radial-gradient(ellipse at center, rgba(48, 20, 46, 0.32) 0%, rgba(6, 5, 10, 0.78) 72%);
+  color: #fff4fa;
+  cursor: pointer;
+  animation: gateIn 0.8s ease both;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.gate .gift {
+  margin: 0 0 16px;
+  filter: drop-shadow(0 0 16px rgba(255, 160, 205, 0.85));
+}
+
+.gate:focus-visible {
+  outline: 2px solid #f7c2dc;
+  outline-offset: -6px;
+}
+
+.gateText {
+  display: inline-flex;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 18px rgba(255, 150, 200, 0.75);
+}
+
+@keyframes gateIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* hộp quà lắc lư như sắp được mở */
 .gift {
   margin-right: 8px;

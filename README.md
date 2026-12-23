@@ -153,10 +153,10 @@ Vị trí và kích thước que chỉnh ở `PICK_CENTER`, `PICK_HEIGHT` trong 
 
 ## 7b. Nhạc nền
 
-- Mở trang là bó hoa chạy và nhạc **phát ngay**. Nếu trình duyệt chặn tự phát tiếng (thường gặp trên điện thoại
-  khi người xem chưa chạm vào trang lần nào), nhạc tự bật ở **lần chạm / nhấn đầu tiên** (kể cả khi kéo xoay hay
-  bấm "Ú òa"). Lúc đó dòng gợi ý dưới màn hình có thêm "🎵 Chạm để bật nhạc".
-  Nhạc tăng âm dần và tự tạm dừng khi người xem chuyển sang tab khác.
+- Mở trang là **thử phát nhạc ngay**. Trình duyệt cho phép thì nhạc và bó hoa chạy luôn.
+- Nếu trình duyệt chặn tự phát tiếng (thường gặp trên điện thoại khi người xem chưa chạm vào trang lần nào),
+  trang hiện màn **"🎁 Chạm để mở quà"**. Chạm một cái thì nhạc và hiệu ứng bó hoa **bắt đầu cùng lúc**.
+- Nhạc tăng âm dần và tự tạm dừng khi người xem chuyển sang tab khác.
 - **Dùng bài của bạn** (ví dụ "Bling Bling Christmas"): chép file vào **`public/music.mp3`**, trang tự phát.
   Bạn cần có quyền dùng bài đó công khai (bài tự mua bản quyền, hoặc nhạc miễn phí bản quyền).
   Repo GitHub đang để công khai, nên đẩy file nhạc lên đó cũng là chia sẻ công khai.

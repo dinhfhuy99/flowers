@@ -59,6 +59,8 @@ export interface SceneOptions {
   onAssembled?: () => void;
   /** gọi khi chân dung được bật / tắt */
   onPortrait?: (visible: boolean) => void;
+  /** chưa chạy hiệu ứng lắp ráp sau khi dựng xong — đợi gọi begin() (để khớp với lúc nhạc bắt đầu) */
+  holdStart?: boolean;
 }
 
 const PHOTO_ASPECT = PHOTO.width / PHOTO.height;
@@ -375,7 +377,7 @@ export class BouquetScene {
     this.buildMs = res.ms;
     this.builtQuality = q;
     this.resize();
-    if (!this.started) this.replay();
+    if (!this.started && !this.opts.holdStart) this.replay();
     if (new URLSearchParams(window.location.search).has('debug')) {
       console.info('[bouquet]', q, c.count, 'points', Math.round(res.ms) + 'ms', JSON.stringify(res.parts));
     }
@@ -432,6 +434,11 @@ export class BouquetScene {
 
   get hasPortrait(): boolean {
     return this.portrait !== null;
+  }
+
+  /** Bắt đầu hiệu ứng lắp ráp (dùng với holdStart) — chỉ chạy một lần. */
+  begin(): void {
+    if (!this.started) this.replay();
   }
 
   /** Chạy lại hiệu ứng lắp ráp từ đầu. */
