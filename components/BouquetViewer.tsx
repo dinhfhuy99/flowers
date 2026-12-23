@@ -53,7 +53,7 @@ function HopText({ text }: { text: string }) {
  * Giao diện: bó hoa + nhạc nền + MỘT nút "Ú òa" (hiện khi bó hoa lắp ráp xong).
  *
  * Nhạc: vừa mở trang là thử phát ngay. Nếu trình duyệt chặn tự phát tiếng (thường gặp trên điện thoại khi
- * người xem chưa chạm vào trang lần nào) thì hiện màn "Chạm để mở quà": chạm một cái là nhạc và hiệu ứng
+ * người xem chưa chạm vào trang lần nào) thì hiện màn "Mở quà đi hihi 😊": chạm một cái là nhạc và hiệu ứng
  * bó hoa bắt đầu CÙNG LÚC, nên người xem nghe nhạc ngay từ giây đầu tiên.
  *
  * Tham số URL (chỉ dùng khi kiểm thử):
@@ -111,7 +111,7 @@ export default function BouquetViewer() {
     let alive = true;
     let built = false;
     let musicOk: boolean | null = testMode ? false : null;
-    // bó hoa dựng xong + biết nhạc phát được hay không → chạy luôn, hoặc hiện màn "Chạm để mở quà"
+    // bó hoa dựng xong + biết nhạc phát được hay không → chạy luôn, hoặc hiện màn "Mở quà đi hihi 😊"
     const decide = () => {
       if (!alive || !built || musicOk === null) return;
       if (testMode || musicOk) {
@@ -156,7 +156,7 @@ export default function BouquetViewer() {
     return () => clearTimeout(id);
   }, [gate]);
 
-  /** Chạm để mở quà: nhạc (được phép vì đang trong cử chỉ người dùng) + hiệu ứng cùng bắt đầu. */
+  /** Mở quà: nhạc (được phép vì đang trong cử chỉ người dùng) + hiệu ứng cùng bắt đầu. */
   const openGift = () => {
     void musicRef.current?.start();
     sceneRef.current?.begin();
@@ -191,10 +191,10 @@ export default function BouquetViewer() {
       )}
 
       {gate === 'tap' && !error && (
-        <button type="button" className={styles.gate} onClick={openGift} aria-label="Chạm để mở quà">
+        <button type="button" className={styles.gate} onClick={openGift} aria-label="Mở quà đi hihi">
           <GiftIcon size={76} />
           <span className={styles.gateText} aria-hidden>
-            <HopText text="Chạm để mở quà" />
+            <HopText text="Mở quà đi hihi 😊" />
           </span>
         </button>
       )}

@@ -109,7 +109,7 @@
   letter-spacing: 0.04em;
 }
 
-/* Màn "Chạm để mở quà": chỉ hiện khi trình duyệt chặn tự phát nhạc — chạm là nhạc + bó hoa cùng bắt đầu */
+/* Màn "Mở quà đi hihi 😊": chỉ hiện khi trình duyệt chặn tự phát nhạc — chạm là nhạc + bó hoa cùng bắt đầu */
 .gate {
   position: absolute;
   inset: 0;
