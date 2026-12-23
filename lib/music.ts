@@ -65,7 +65,9 @@ export class BackgroundMusic {
   private score = buildScore();
   private cursor = 0;
   private loopStart = 0;
-  private started = false;
+  private playing = false;
+  private fileMissing = false;
+  private pending: Promise<boolean> | null = null;
   private disposed = false;
 
   constructor(
@@ -77,16 +79,33 @@ export class BackgroundMusic {
     document.addEventListener('visibilitychange', this.onVisibility);
   }
 
-  /** Gọi NGAY trong sự kiện chạm/nhấn của người dùng. */
-  start(): void {
-    if (this.started || this.disposed) return;
-    this.started = true;
-    // tạo AudioContext ngay trong cử chỉ người dùng (Safari iOS yêu cầu)
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (Ctx) {
-      this.ctx = new Ctx();
-      void this.ctx.resume();
+  get isPlaying(): boolean {
+    return this.playing;
+  }
+
+  /**
+   * Thử phát nhạc. Trả về true nếu THẬT SỰ đang có tiếng.
+   * Gọi được nhiều lần: lúc vừa mở trang (có thể bị trình duyệt chặn → false), rồi gọi lại
+   * NGAY TRONG sự kiện chạm/nhấn của người dùng (khi đó trình duyệt cho phép).
+   */
+  start(): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false);
+    if (this.playing) return Promise.resolve(true);
+    this.unlock(); // phải chạy đồng bộ trong cử chỉ người dùng (Safari iOS)
+    if (!this.pending) this.pending = this.attempt().finally(() => (this.pending = null));
+    return this.pending;
+  }
+
+  /** Tạo / đánh thức AudioContext. Ngoài cử chỉ người dùng nó sẽ ở trạng thái "suspended". */
+  private unlock(): void {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) this.ctx = new Ctx();
     }
+    void this.ctx?.resume().catch(() => undefined);
+  }
+
+  private makeAudio(): HTMLAudioElement {
     const a = new Audio();
     const from = Math.max(0, this.from);
     // "#t=giây" (media fragment): trình duyệt bắt đầu phát ngay tại giây đó, không bị nghe đoạn đầu
@@ -98,10 +117,20 @@ export class BackgroundMusic {
       a.currentTime = from;
       void a.play().catch(() => undefined);
     });
-    a.play().then(
-      () => {
-        if (this.disposed) return a.pause();
-        this.audio = a;
+    return a;
+  }
+
+  private async attempt(): Promise<boolean> {
+    // 1) file nhạc của bạn (public/music.mp3)
+    if (!this.fileMissing) {
+      const a = this.audio ?? (this.audio = this.makeAudio());
+      try {
+        await a.play(); // gọi đồng bộ ngay trong cử chỉ người dùng
+        if (this.disposed) {
+          a.pause();
+          return false;
+        }
+        this.playing = true;
         const t0 = performance.now();
         const fade = () => {
           const k = Math.min(1, (performance.now() - t0) / 2500);
@@ -109,9 +138,23 @@ export class BackgroundMusic {
           if (k < 1 && !this.disposed) requestAnimationFrame(fade);
         };
         fade();
-      },
-      () => this.startSynth(), // không có public/music.mp3 → tự chơi Jingle Bells
-    );
+        return true;
+      } catch (e) {
+        if ((e as DOMException).name === 'NotAllowedError') return false; // bị chặn → chờ người dùng chạm
+        this.fileMissing = true; // không có file → dùng nhạc tổng hợp
+        this.audio = null;
+      }
+    }
+    // 2) không có file → tự chơi Jingle Bells bằng Web Audio
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state !== 'running') {
+      await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => setTimeout(r, 400))]);
+    }
+    if (ctx.state !== 'running' || this.disposed) return false;
+    this.startSynth();
+    this.playing = true;
+    return true;
   }
 
   private startSynth(): void {
@@ -217,7 +260,7 @@ export class BackgroundMusic {
     if (document.hidden) {
       this.audio?.pause();
       void this.ctx?.suspend();
-    } else if (this.started && !this.disposed) {
+    } else if (this.playing && !this.disposed) {
       void this.audio?.play().catch(() => undefined);
       void this.ctx?.resume();
     }

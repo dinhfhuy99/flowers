@@ -24,18 +24,47 @@ function pickQuality(params: URLSearchParams): Quality {
   return coarse || small ? 'medium' : 'high';
 }
 
+function GiftIcon({ size }: { size: number }) {
+  return (
+    <svg className={styles.gift} viewBox="0 0 24 24" width={size} height={size} aria-hidden>
+      <path d="M12 8C10.2 4.4 6.4 4.2 6.6 6.4 6.8 8 10 8 12 8Z" fill="#ffb9d6" stroke="#fff" strokeWidth="1.3" />
+      <path d="M12 8c1.8-3.6 5.6-3.8 5.4-1.6C17.2 8 14 8 12 8Z" fill="#ffb9d6" stroke="#fff" strokeWidth="1.3" />
+      <rect x="3" y="8" width="18" height="4.2" rx="1.2" fill="#ff8fbf" stroke="#fff" strokeWidth="1.3" />
+      <rect x="4.6" y="12.2" width="14.8" height="8.8" rx="1.2" fill="#f7a8cb" stroke="#fff" strokeWidth="1.3" />
+      <path d="M12 8v13" stroke="#fff" strokeWidth="2" />
+    </svg>
+  );
+}
+
+/** Chữ nhảy tung tăng: mỗi ký tự nảy lệch nhịp nhau. */
+function HopText({ text }: { text: string }) {
+  return (
+    <>
+      {Array.from(text.normalize('NFC')).map((ch, i) => (
+        <span key={i} className={styles.hop} style={{ animationDelay: `${i * 0.11}s` }}>
+          {ch === ' ' ? '\u00a0' : ch}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
- * Giao diện tối giản: bó hoa + MỘT nút "Xem ảnh" (hiện khi bó hoa lắp ráp xong).
- * Kéo để xoay, cuộn/chụm để phóng to, nhấp đúp để xem lại hiệu ứng lắp ráp.
+ * Giao diện: bó hoa + nhạc nền + MỘT nút "Ú òa" (hiện khi bó hoa lắp ráp xong).
+ *
+ * Nhạc: vừa mở trang là thử phát ngay. Nếu trình duyệt chặn tự phát tiếng (thường gặp trên điện thoại khi
+ * người xem chưa chạm vào trang lần nào), nhạc tự bật ở lần chạm / nhấn đầu tiên — không cần màn hay nút nào.
  *
  * Tham số URL (chỉ dùng khi kiểm thử):
- *   ?q=low|medium|high  ?bg=studio  ?t=8  ?freeze  ?rotate=1  ?photo=1  ?hud=1  ?debug
+ *   ?q=low|medium|high  ?bg=studio  ?t=8  ?freeze  ?rotate=1  ?photo=1  ?hud=1  ?debug  ?from=45
  */
 export default function BouquetViewer() {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BouquetScene | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** nhạc đang bị trình duyệt chặn (chờ người xem chạm lần đầu) */
+  const [musicBlocked, setMusicBlocked] = useState(false);
   const [hint, setHint] = useState(() => !new URLSearchParams(window.location.search).has('freeze'));
   const [assembled, setAssembled] = useState(false);
   const [photoOn, setPhotoOn] = useState(false);
@@ -69,6 +98,19 @@ export default function BouquetViewer() {
     if (params.has('debug')) (window as unknown as { bouquet?: BouquetScene }).bouquet = scene;
 
     let alive = true;
+    const from = Number(params.get('from'));
+    const music = new BackgroundMusic('/music.mp3', 0.5, Number.isFinite(from) && from > 0 ? from : undefined);
+    // bị chặn lúc mở trang → lần chạm / nhấn đầu tiên sẽ bật nhạc
+    const onGesture = () =>
+      void music.start().then((ok) => {
+        if (ok && alive) setMusicBlocked(false);
+      });
+    for (const g of GESTURES) window.addEventListener(g, onGesture, { capture: true, passive: true });
+    // thử phát nhạc NGAY khi mở trang
+    void music.start().then((ok) => {
+      if (alive && !ok && !music.isPlaying) setMusicBlocked(true);
+    });
+
     scene.build(pickQuality(params)).then(
       () => {
         if (alive) setBusy(false);
@@ -78,24 +120,14 @@ export default function BouquetViewer() {
         if (alive) setError('Không dựng được bó hoa.');
       },
     );
-    const hideHint = setTimeout(() => setHint(false), 6000);
+    const hideHint = setTimeout(() => setHint(false), 7000);
     return () => {
       alive = false;
       clearTimeout(hideHint);
+      for (const g of GESTURES) window.removeEventListener(g, onGesture, { capture: true });
+      music.dispose();
       scene.dispose();
       sceneRef.current = null;
-    };
-  }, []);
-
-  // nhạc nền: bắt đầu ở lần chạm / nhấn đầu tiên (kể cả khi bấm "Ú òa")
-  useEffect(() => {
-    const from = Number(new URLSearchParams(window.location.search).get('from'));
-    const music = new BackgroundMusic('/music.mp3', 0.5, Number.isFinite(from) && from > 0 ? from : undefined);
-    const start = () => music.start();
-    for (const g of GESTURES) window.addEventListener(g, start, { capture: true, passive: true });
-    return () => {
-      for (const g of GESTURES) window.removeEventListener(g, start, { capture: true });
-      music.dispose();
     };
   }, []);
 
@@ -121,8 +153,8 @@ export default function BouquetViewer() {
         </div>
       )}
       {!busy && !error && (
-        <div className={styles.hint} data-show={hint} aria-hidden>
-          🎵 Chạm để nghe nhạc · Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
+        <div className={styles.hint} data-show={hint || musicBlocked} aria-hidden>
+          {musicBlocked && '🎵 Chạm để bật nhạc · '}Kéo để xoay · Cuộn hoặc chụm để phóng to · Nhấp đúp để xem lại
         </div>
       )}
 
@@ -141,18 +173,8 @@ export default function BouquetViewer() {
         ) : (
           // hộp quà lắc lư + mỗi chữ cái nhảy lệch nhịp nhau → "nhảy tung tăng" để người xem chú ý
           <span className={styles.label} aria-hidden>
-            <svg className={styles.gift} viewBox="0 0 24 24" width="22" height="22">
-              <path d="M12 8C10.2 4.4 6.4 4.2 6.6 6.4 6.8 8 10 8 12 8Z" fill="#ffb9d6" stroke="#fff" strokeWidth="1.3" />
-              <path d="M12 8c1.8-3.6 5.6-3.8 5.4-1.6C17.2 8 14 8 12 8Z" fill="#ffb9d6" stroke="#fff" strokeWidth="1.3" />
-              <rect x="3" y="8" width="18" height="4.2" rx="1.2" fill="#ff8fbf" stroke="#fff" strokeWidth="1.3" />
-              <rect x="4.6" y="12.2" width="14.8" height="8.8" rx="1.2" fill="#f7a8cb" stroke="#fff" strokeWidth="1.3" />
-              <path d="M12 8v13" stroke="#fff" strokeWidth="2" />
-            </svg>
-            {Array.from('Ú òa'.normalize('NFC')).map((ch, i) => (
-              <span key={i} className={styles.hop} style={{ animationDelay: `${i * 0.13}s` }}>
-                {ch === ' ' ? '\u00a0' : ch}
-              </span>
-            ))}
+            <GiftIcon size={22} />
+            <HopText text="Ú òa" />
           </span>
         )}
       </button>
