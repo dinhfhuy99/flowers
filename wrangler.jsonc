@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // tên này phải TRÙNG tên project Worker trên Cloudflare; địa chỉ là <name>.<tài-khoản>.workers.dev
+  "name": "flowers",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./out" }
+}
