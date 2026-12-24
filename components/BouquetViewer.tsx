@@ -68,6 +68,8 @@ export default function BouquetViewer() {
   /** wait = đang chuẩn bị, tap = cần chạm để mở quà (trình duyệt chặn tự phát tiếng), open = đang chạy */
   const [gate, setGate] = useState<'wait' | 'tap' | 'open'>('wait');
   const [hint, setHint] = useState(() => !new URLSearchParams(window.location.search).has('freeze'));
+  /** số lần xem lại — để hiện lại dòng gợi ý và đếm giờ ẩn từ đầu */
+  const [replays, setReplays] = useState(0);
   const [assembled, setAssembled] = useState(false);
   const [photoOn, setPhotoOn] = useState(false);
   const [stats, setStats] = useState<SceneStats | null>(null);
@@ -93,7 +95,11 @@ export default function BouquetViewer() {
         },
         onPortrait: setPhotoOn,
         // xem lại từ đầu → ẩn nút "Ú òa", nút sẽ hiện lại khi bó hoa dựng xong (onAssembled)
-        onReplay: () => setAssembled(false),
+        onReplay: () => {
+          setAssembled(false);
+          setHint(true);
+          setReplays((n) => n + 1);
+        },
       });
     } catch (e) {
       console.error(e);
@@ -156,7 +162,7 @@ export default function BouquetViewer() {
     if (gate !== 'open') return;
     const id = setTimeout(() => setHint(false), 6000);
     return () => clearTimeout(id);
-  }, [gate]);
+  }, [gate, replays]);
 
   /** Mở quà: nhạc (được phép vì đang trong cử chỉ người dùng) + hiệu ứng cùng bắt đầu. */
   const openGift = () => {
