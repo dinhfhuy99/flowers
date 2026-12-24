@@ -3,7 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: '❤️❤️',
-  description: 'Bó hoa 3D dựng hoàn toàn bằng các hạt sáng (point cloud) với Next.js + three.js.',
+  description: 'Bó hoa 3D dựng bằng các hạt sáng point cloud với three.js.',
 };
 
 export const viewport: Viewport = {
