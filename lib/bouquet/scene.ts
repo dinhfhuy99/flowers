@@ -474,6 +474,7 @@ export class BouquetScene {
 
   /** Chạy lại hiệu ứng lắp ráp từ đầu. */
   replay(): void {
+    this.resetView(); // xem lại từ đầu → trả góc nhìn và mức zoom về mặc định
     this.started = true;
     this.t0 = performance.now();
     this.trail.reset();
